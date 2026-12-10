@@ -1,11 +1,15 @@
+import base64
 import datetime as dt
 from typing import Any
 from unittest import mock
+from urllib.parse import parse_qs
 
 import freezegun
+import pytest
 from django.http import HttpRequest
 from django.test import override_settings
 from django.test.client import Client, RequestFactory
+from joserfc import jwk, jwt
 
 from govuk_onelogin_django.utils import (
     TOKEN_SESSION_KEY,
@@ -14,10 +18,48 @@ from govuk_onelogin_django.utils import (
     get_client_secret,
     get_oidc_config,
     get_one_login_logout_url,
+    get_token,
     validate_token,
 )
 
 from .helpers import AnyClientID
+
+
+@pytest.mark.parametrize(
+    "key_id", ["signing-key-1", None, ""], ids=["configured", "unset", "empty"]
+)
+def test_token_request_signing_key_id(key_id, settings, rf, requests_mock):
+    key = jwk.RSAKey.generate_key(2048)
+    settings.GOV_UK_ONE_LOGIN_CLIENT_SECRET = base64.b64encode(
+        key.as_pem(private=True)
+    ).decode()
+    settings.GOV_UK_ONE_LOGIN_CLIENT_ID = "test-client"
+    if key_id is not None:
+        settings.GOV_UK_ONE_LOGIN_KEY_ID = key_id
+
+    request = rf.get("/")
+    request.session = {}
+    token_url = "https://provider.example/token"
+    endpoint = requests_mock.post(
+        token_url, json={"access_token": "test-token", "token_type": "Bearer"}
+    )
+    with (
+        mock.patch(
+            "govuk_onelogin_django.utils.get_oidc_config",
+            return_value=mock.Mock(token_url=token_url),
+        ),
+        mock.patch("govuk_onelogin_django.utils.validate_token"),
+    ):
+        get_token(request, "test-code")
+
+    assertion = parse_qs(endpoint.last_request.text)["client_assertion"][0]
+    signed = jwt.decode(
+        assertion, jwk.RSAKey.import_key(key.as_pem()), algorithms=["RS256"]
+    )
+    if key_id:
+        assert signed.header["kid"] == key_id
+    else:
+        assert "kid" not in signed.header
 
 
 @mock.patch.multiple(
