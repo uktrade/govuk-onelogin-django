@@ -2,6 +2,21 @@
 
 Several areas of the package can be configured and are detailed below.
 
+## Signing key ID for token requests
+
+If your service shares public keys through a JSON Web Key Set (JWKS) endpoint,
+set `GOV_UK_ONE_LOGIN_KEY_ID` to the `kid` of the published public key that
+matches your signing private key in `GOV_UK_ONE_LOGIN_CLIENT_SECRET`.
+
+```python
+GOV_UK_ONE_LOGIN_KEY_ID = "signing-key-1"
+```
+
+The client includes this value in the protected header of the JWT assertion
+sent to the token endpoint. When rotating the signing key, update both settings
+together. For a fixed public key, leave the key ID unset or empty to omit the
+`kid` header. See the [GOV.UK One Login signing key guidance](https://tech-docs.account.gov.uk/before-integrating/set-up-your-public-and-private-keys/#share-your-public-keys-using-a-jwks-endpoint).
+
 ## The GOV_UK_ONE_LOGIN_GET_CLIENT_CONFIG_PATH setting
 
 The GOV_UK_ONE_LOGIN_GET_CLIENT_CONFIG_PATH setting can be set to define a set of function to override particular settings.

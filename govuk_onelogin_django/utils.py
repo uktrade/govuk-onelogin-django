@@ -111,7 +111,12 @@ def get_token(request: types.DjangoHttpRequest, auth_code: str) -> dict:
     client = get_client(request)
     config = get_oidc_config()
 
-    client.register_client_auth_method(PrivateKeyJWT(token_endpoint=config.token_url))
+    key_id = getattr(settings, "GOV_UK_ONE_LOGIN_KEY_ID", None)
+    client.register_client_auth_method(
+        PrivateKeyJWT(
+            token_endpoint=config.token_url, headers={"kid": key_id} if key_id else None
+        )
+    )
 
     # https://docs.sign-in.service.gov.uk/integrate-with-integration-environment/authenticate-your-user/#receive-response-for-make-a-token-request
     token = client.fetch_token(
