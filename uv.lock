@@ -689,7 +689,7 @@ wheels = [
 
 [[package]]
 name = "govuk-onelogin-django"
-version = "0.5.2"
+version = "0.5.3"
 source = { editable = "." }
 dependencies = [
     { name = "authlib" },
